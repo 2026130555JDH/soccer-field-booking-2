@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>축구장 자리 예약 어플리케이션</title>
+    <style>
+        /* 기본 모바일 UI 스타일 세팅 */
+        body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; margin: 0; padding: 0; background-color: #f4f4f9; display: flex; justify-content: center; }
+        #app { width: 100%; max-width: 480px; background-color: white; min-height: 100vh; box-shadow: 0 0 15px rgba(0,0,0,0.1); position: relative; overflow-x: hidden; }
+        .screen { padding: 25px 20px; display: none; animation: fadeIn 0.3s ease-in-out; }
+        .screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        h1, h2, h3 { color: #1a1a1a; margin-top: 0; }
+        p { color: #666; line-height: 1.5; }
+        
+        /* 버튼 스타일 */
+        .btn { display: block; width: 100%; padding: 15px; background-color: #28a745; color: white; text-align: center; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 15px; transition: background 0.2s; }
+        .btn:hover { background-color: #218838; }
+        .btn.social { background-color: #FEE500; color: #371D1E; }
+        .btn.social:hover { background-color: #E5CD00; }
+        .btn.cancel { background-color: #6c757d; }
+        
+        /* 폼 입력 스타일 */
+        .input-group { margin-bottom: 18px; }
+        .input-group label { display: block; margin-bottom: 8px; color: #333; font-size: 14px; font-weight: bold; }
+        .input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
+        
+        /* 구장 카드 및 태그 스타일 */
+        .card { border: 1px solid #eee; border-radius: 12px; padding: 18px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+        .tag { display: inline-block; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; margin-left: 5px; color: white; float: right; }
+        .tag.full { background-color: #007bff; }
+        .tag.solo { background-color: #ff9800; color: white; }
+        
+        /* 지도 플레이스홀더 */
+        .map-placeholder { width: 100%; height: 180px; background: linear-gradient(135deg, #e9ecef, #dee2e6); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #6c757d; font-weight: bold; margin-bottom: 25px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); }
+        
+        /* 스케줄 리스트 버튼 */
+        .schedule-item { width: 100%; background-color: #f8f9fa; color: #333; border: 1px solid #ddd; padding: 15px; border-radius: 8px; text-align: left; font-size: 15px; cursor: pointer; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* 모달 (팝업창) 스타일 */
+        .modal { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; z-index: 999; }
+        .modal-content { background: white; padding: 30px 20px; border-radius: 16px; width: 85%; max-width: 350px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #28a745; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="screen-login" class="screen active">
+            <h2>⚽ 축구장 예약 앱</h2>
+            <p>파편화된 구장 정보를 한눈에!<br>간편하게 로그인하고 원하는 자리를 선점하세요.</p>
+            
+            <div class="input-group" style="margin-top: 30px;">
+                <label>학번</label>
+                <input type="text" placeholder="예: 2026130555">
+            </div>
+            <div class="input-group">
+                <label>비밀번호</label>
+                <input type="password" placeholder="비밀번호를 입력하세요">
+            </div>
+            <div class="input-group">
+                <label>선호 플레이 지역 (맞춤 구장 노출용)</label>
+                <select>
+                    <option>서울 성북구 (안암동 일대)</option>
+                    <option>서울 강남구</option>
+                    <option>경기권</option>
+                </select>
+            </div>
+            
+            <button class="btn" onclick="navigateTo('screen-search')">학번으로 로그인</button>
+            <button class="btn social" onclick="navigateTo('screen-search')">카카오톡 간편 로그인</button>
+        </div>
+
+        <div id="screen-search" class="screen">
+            <h2>구장 및 잔여 자리 조회</h2>
+            <div class="map-placeholder">📍 GPS 기반 주변 축구장 지도</div>
+            
+            <h3 style="font-size: 16px; margin-bottom: 10px;">근처 추천 구장</h3>
+            <div class="card">
+                <h3 style="margin-bottom: 5px; color: #28a745;">성북 파크 축구장</h3>
+                <p style="margin: 0 0 15px 0; font-size: 13px;">잔디: 인조잔디 | 주차: 가능 | 샤워실: 있음</p>
+                
+                <div>
+                    <strong style="display: block; margin-bottom: 10px; font-size: 14px;">📅 6월 21일 (일) 예약 스케줄</strong>
+                    
+                    <button class="schedule-item" onclick="selectSeat('성북 파크 축구장', '16:00 - 18:00', '용병')">
+                        <span>16:00 - 18:00</span>
+                        <span class="tag solo">용병 잔여 2석</span>
+                    </button>
+                    
+                    <button class="schedule-item" onclick="selectSeat('성북 파크 축구장', '18:00 - 20:00', '대관')">
+                        <span>18:00 - 20:00</span>
+                        <span class="tag full">전체 대관 가능</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="screen-payment" class="screen">
+            <h2>예약 및 결제</h2>
+            <p>선택하신 예약 정보를 확인하고 결제를 진행해 주세요.</p>
+            
+            <div class="card" id="payment-details" style="background-color: #f8f9fa;">
+                </div>
+            
+            <div class="input-group" style="margin-top: 20px;">
+                <label>결제 수단 선택</label>
+                <select id="payment-method">
+                    <option>신용카드 (앱카드 결제)</option>
+                    <option>토스 페이 (간편결제)</option>
+                    <option>카카오 페이 (간편결제)</option>
+                </select>
+            </div>
+            
+            <button class="btn" onclick="processPayment()">결제하기</button>
+            <button class="btn cancel" onclick="navigateTo('screen-search')">이전으로 돌아가기</button>
+        </div>
+
+        <div id="modal-loading" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="loader"></div>
+                <h3 id="loading-text" style="margin: 0; font-size: 16px;">자리가 유효한지 검증 중입니다...</h3>
+                <p style="font-size: 12px; color: #888; margin-top: 8px;">데이터 충돌 방지를 위해 일시적으로 타 사용자를 차단합니다.</p>
+            </div>
+        </div>
+
+        <div id="modal-success" class="modal" style="display: none;">
+            <div class="modal-content">
+                <h2 style="color: #28a745; margin-bottom: 10px;">🎉 예약 완료!</h2>
+                <p style="font-size: 14px; margin-bottom: 20px;">결제가 성공적으로 처리되었습니다.<br>관리자 대시보드로 알림이 전송되었습니다.</p>
+                <button class="btn" onclick="finishProcess()">메인 화면으로 가기</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // 화면 전환 함수
+        function navigateTo(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            window.scrollTo(0, 0);
+        }
+
+        // 구장/자리 선택 시 작동하는 함수
+        function selectSeat(stadium, time, type) {
+            const loadingModal = document.getElementById('modal-loading');
+            const loadingText = document.getElementById('loading-text');
+            
+            // 검증 모달 띄우기 (PRD 요구사항)
+            loadingText.innerText = '자리가 유효한지 검증 중입니다...';
+            loadingModal.style.display = 'flex';
+            
+            // 1.5초 후 결제 화면으로 이동 (검증 완료 시뮬레이션)
+            setTimeout(() => {
+                loadingModal.style.display = 'none';
+                
+                // 결제 금액 설정
+                const price = type === '용병' ? '12,000원' : '150,000원';
+                const typeText = type === '용병' ? '개인 용병 참여' : '구장 전체 대관';
+                
+                // 결제 내역 업데이트
+                document.getElementById('payment-details').innerHTML = `
+                    <h3 style="margin-top:0; color: #28a745;">${stadium}</h3>
+                    <p style="margin: 5px 0;"><strong>예약 시간:</strong> ${time}</p>
+                    <p style="margin: 5px 0;"><strong>예약 유형:</strong> ${typeText}</p>
+                    <hr style="border: 0; border-top: 1px dashed #ccc; margin: 15px 0;">
+                    <p style="margin: 5px 0; font-size: 18px; font-weight: bold;"><strong>총 결제 금액:</strong> ${price}</p>
+                `;
+                
+                navigateTo('screen-payment');
+            }, 1500);
+        }
+
+        // 최종 결제 버튼 클릭 시 작동하는 함수
+        function processPayment() {
+            const loadingModal = document.getElementById('modal-loading');
+            const loadingText = document.getElementById('loading-text');
+            
+            // 전자결제 모듈 띄우기 시뮬레이션
+            loadingText.innerText = '안전하게 결제를 진행 중입니다...';
+            loadingModal.style.display = 'flex';
+            
+            // 2초 후 결제 완료 처리
+            setTimeout(() => {
+                loadingModal.style.display = 'none';
+                document.getElementById('modal-success').style.display = 'flex';
+            }, 2000);
+        }
+
+        // 프로세스 종료 후 초기화
+        function finishProcess() {
+            document.getElementById('modal-success').style.display = 'none';
+            navigateTo('screen-search');
+        }
+    </script>
+</body>
+</html>
